@@ -254,5 +254,60 @@ describe('Phase 8 — Customer Server Management', () => {
     expect(bwmRes.status).toBe(501);
     expect(bwmRes.body.error.code).toBe('UNSUPPORTED_PROVIDER_CAPABILITY');
   });
+
+  it('enforces 403 on resources for non-owners, 404 for missing servers, and blocks provider redirection', async () => {
+    panelServerModel.findById.mockResolvedValue(PTERO_SERVER);
+    const resDenied = await request(app)
+      .get(`/api/panels/servers/${PTERO_SRV_UUID}/resources`)
+      .set('Authorization', `Bearer ${BOB_TOKEN}`);
+    expect(resDenied.status).toBe(403);
+
+    panelServerModel.findById.mockResolvedValue(null);
+    const notFound = await request(app)
+      .get(`/api/panels/servers/${PTERO_SRV_UUID}`)
+      .set('Authorization', `Bearer ${ALICE_TOKEN}`);
+    expect(notFound.status).toBe(404);
+
+    // Customer cannot redirect a BWM XMD server by passing provider_key/connection_id in body
+    panelServerModel.findById.mockResolvedValue(BWM_SERVER);
+    const redirectAttempt = await request(app)
+      .post(`/api/panels/servers/${BWM_SRV_UUID}/power/start`)
+      .set('Authorization', `Bearer ${ALICE_TOKEN}`)
+      .send({ provider_key: 'pterodactyl', connection_id: CONN_UUID });
+    expect(redirectAttempt.status).toBe(501);
+    expect(redirectAttempt.body.error.code).toBe('UNSUPPORTED_PROVIDER_CAPABILITY');
+  });
+
+  it('handles Pterodactyl timeouts cleanly without retrying and degrades GET details gracefully', async () => {
+    panelServerModel.findById.mockResolvedValue(PTERO_SERVER);
+    serverPackageModel.findById.mockResolvedValue(null);
+    panelConnectionModel.findEncryptedById.mockResolvedValue({
+      id: CONN_UUID,
+      panel_url: 'https://panel.example.com',
+      is_enabled: true,
+      api_key_encrypted: encryptSecret('ptla_valid_key_123456'),
+    });
+
+    const timeoutErr = new Error('timeout exceeded');
+    timeoutErr.code = 'ECONNABORTED';
+    const mockReq = jest.fn().mockRejectedValue(timeoutErr);
+    pterodactylClient.setPterodactylHttpClient({ request: mockReq });
+
+    // GET details degrades gracefully to live_status: 'unavailable'
+    const detailsRes = await request(app)
+      .get(`/api/panels/servers/${PTERO_SRV_UUID}`)
+      .set('Authorization', `Bearer ${ALICE_TOKEN}`);
+    expect(detailsRes.status).toBe(200);
+    expect(detailsRes.body.data.live_status).toBe('unavailable');
+    expect(mockReq).toHaveBeenCalledTimes(1);
+
+    // Power action fails with 502 and does not retry
+    const powerRes = await request(app)
+      .post(`/api/panels/servers/${PTERO_SRV_UUID}/power/start`)
+      .set('Authorization', `Bearer ${ALICE_TOKEN}`);
+    expect(powerRes.status).toBe(502);
+    expect(powerRes.body.error.code).toBe('PTERODACTYL_NETWORK_ERROR');
+    expect(mockReq).toHaveBeenCalledTimes(2); // 1 from details + 1 from power (no retries)
+  });
 });
 

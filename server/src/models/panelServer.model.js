@@ -87,10 +87,15 @@ async function findById(id) {
  * @returns {Promise<{ servers: Array<Object>, total: number }>}
  */
 async function findPaginated({
-  userId,
+  userId = null,
   isAdmin = false,
   status = null,
   providerKey = null,
+  connectionId = null,
+  packageId = null,
+  from = null,
+  to = null,
+  sort = 'desc',
   limit = 20,
   offset = 0,
 }) {
@@ -98,6 +103,9 @@ async function findPaginated({
   const values = [];
 
   if (!isAdmin) {
+    values.push(userId);
+    conditions.push(`user_id = $${values.length}`);
+  } else if (userId) {
     values.push(userId);
     conditions.push(`user_id = $${values.length}`);
   }
@@ -109,8 +117,25 @@ async function findPaginated({
     values.push(providerKey);
     conditions.push(`provider_key = $${values.length}`);
   }
+  if (connectionId) {
+    values.push(connectionId);
+    conditions.push(`connection_id = $${values.length}`);
+  }
+  if (packageId) {
+    values.push(packageId);
+    conditions.push(`package_id = $${values.length}`);
+  }
+  if (from) {
+    values.push(from);
+    conditions.push(`created_at >= $${values.length}`);
+  }
+  if (to) {
+    values.push(to);
+    conditions.push(`created_at <= $${values.length}`);
+  }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const orderDir = sort === 'asc' ? 'ASC' : 'DESC';
 
   const countResult = await query(
     `SELECT COUNT(*)::int AS total FROM panel_servers ${whereClause}`,
@@ -120,7 +145,7 @@ async function findPaginated({
   const listValues = [...values, limit, offset];
   const rowsResult = await query(
     `SELECT * FROM panel_servers ${whereClause}
-     ORDER BY created_at DESC
+     ORDER BY created_at ${orderDir}
      LIMIT $${listValues.length - 1} OFFSET $${listValues.length}`,
     listValues
   );

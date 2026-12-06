@@ -111,11 +111,17 @@ All `:id` routes enforce ownership (`customer` owns the bot, or `admin`).
 - `DELETE /api/bots/:id` — Delete bot **only** via an authorized recovery workflow (`{ "recovery_authorized": true, "reason": "..." }`, admin-authorized).
 
 ### Admin (`/api/admin`, Admin Only)
-- `GET /api/admin/orders` — View platform orders (filterable by `?status=uncertain`).
-- `GET /api/admin/users` — List registered users.
-- `GET /api/admin/audit-logs` — View security & billing audit logs.
-- `GET /api/admin/settings` — List platform settings.
-- `PUT /api/admin/settings` — Upsert a platform setting (`{ "key": "...", "value": {}, "description": "..." }`).
+- **Existing (Extended):**
+  - `GET /api/admin/orders` — Filterable by `user_id`, `status`, `package_id`, `provider_key`, `from`, `to`, `sort`, `limit`, `offset`.
+  - `GET /api/admin/audit-logs` — Append-only audit logs, filterable by `user_id`, `action`, `resource_type`, `status`, `from`, `to`, `search`.
+  - `GET /api/admin/users`, `GET /api/admin/settings`, `PUT /api/admin/settings`
+- **New in Phase 9:**
+  - `GET /api/admin/orders/:id` — Full order view with `provider_assignment_snapshot`, transactions, provisioning, and server.
+  - `GET /api/admin/customers`, `GET /api/admin/customers/:id`, `PATCH /api/admin/customers/:id/status` (`activate` | `suspend` | `reactivate`, with last-admin protection), `GET /api/admin/customers/:id/history`.
+  - `GET /api/admin/servers`, `GET /api/admin/servers/:id`, `POST /api/admin/servers/:id/power/start|stop|restart`, `GET /api/admin/servers/:id/resources` (reusing `serverManagement.service.js`).
+  - `GET /api/admin/dashboard/summary` — Aggregated counts and currency-grouped transaction totals (`generated_at` included; currencies are never summed together).
+  - `GET /api/admin/monitoring/providers` — Stored provider & Pterodactyl connection health (`connected`, `unhealthy`, `disabled`, `untested`) and discovery sync status.
+  - `GET /api/admin/monitoring/health` — Safe process, PostgreSQL, and provider registry diagnostics (zero env/secret exposure).
 
 ### Multi-Provider Panels, Connections, Discovery & Packages (`/api/panels`)
 - **Existing BWM XMD Panels (Authenticated):**

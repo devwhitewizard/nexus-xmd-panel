@@ -100,17 +100,52 @@ async function findByUserId(userId, { limit = 50, offset = 0 } = {}) {
   return result.rows;
 }
 
-async function findAll({ status = null, limit = 100, offset = 0 } = {}) {
-  if (status) {
-    const result = await query(
-      'SELECT * FROM orders WHERE status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3',
-      [status, limit, offset]
-    );
-    return result.rows;
+async function findAll({
+  userId = null,
+  status = null,
+  packageId = null,
+  providerKey = null,
+  from = null,
+  to = null,
+  sort = 'desc',
+  limit = 100,
+  offset = 0,
+} = {}) {
+  const conditions = [];
+  const values = [];
+
+  if (userId) {
+    values.push(userId);
+    conditions.push(`user_id = $${values.length}`);
   }
+  if (status) {
+    values.push(status);
+    conditions.push(`status = $${values.length}`);
+  }
+  if (packageId) {
+    values.push(packageId);
+    conditions.push(`package_id = $${values.length}`);
+  }
+  if (providerKey) {
+    values.push(providerKey);
+    conditions.push(`provider_key = $${values.length}`);
+  }
+  if (from) {
+    values.push(from);
+    conditions.push(`created_at >= $${values.length}`);
+  }
+  if (to) {
+    values.push(to);
+    conditions.push(`created_at <= $${values.length}`);
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const orderDir = sort === 'asc' ? 'ASC' : 'DESC';
+  const listValues = [...values, limit, offset];
+
   const result = await query(
-    'SELECT * FROM orders ORDER BY created_at DESC LIMIT $1 OFFSET $2',
-    [limit, offset]
+    `SELECT * FROM orders ${whereClause} ORDER BY created_at ${orderDir} LIMIT $${listValues.length - 1} OFFSET $${listValues.length}`,
+    listValues
   );
   return result.rows;
 }

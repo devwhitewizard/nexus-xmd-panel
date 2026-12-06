@@ -212,11 +212,24 @@ class PterodactylProvider extends PanelProvider {
 
   async getServerResources({ panelUrl, apiKey, identifier } = {}) {
     this.assertSupported('getServerResources');
-    return pterodactylClient.getServerResources({
+    const attr = await pterodactylClient.getServerResources({
       panelUrl,
       apiKey,
       identifier,
     });
+    const res = attr.resources || {};
+    return {
+      current_state: attr.current_state ?? null,
+      is_suspended: typeof attr.is_suspended === 'boolean' ? attr.is_suspended : null,
+      resources: {
+        memory_bytes: res.memory_bytes ?? null,
+        cpu_absolute: res.cpu_absolute ?? null,
+        disk_bytes: res.disk_bytes ?? null,
+        network_rx_bytes: res.network_rx_bytes ?? null,
+        network_tx_bytes: res.network_tx_bytes ?? null,
+        uptime: res.uptime ?? null,
+      },
+    };
   }
 }
 

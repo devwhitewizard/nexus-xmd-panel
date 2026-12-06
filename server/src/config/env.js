@@ -63,6 +63,13 @@ function validateRequiredEnv() {
   }
   if (!env.encryption.masterKey) {
     missing.push('ENCRYPTION_MASTER_KEY');
+  } else {
+    const trimmed = env.encryption.masterKey.trim();
+    const isValidHex = /^[0-9a-fA-F]{64}$/.test(trimmed);
+    const isValidBase64 = Buffer.from(trimmed, 'base64').length === 32;
+    if (!isValidHex && !isValidBase64) {
+      missing.push('ENCRYPTION_MASTER_KEY (must be 64 hex chars or 32-byte base64)');
+    }
   }
   if (missing.length > 0 && env.isProduction) {
     throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
