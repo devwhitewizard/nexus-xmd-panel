@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   Bot,
+  Boxes,
   ChevronLeft,
   ChevronRight,
   Cpu,
@@ -17,6 +18,7 @@ import {
   Server,
   Shield,
   ShoppingCart,
+  Sparkles,
   UserCircle,
   X,
 } from "lucide-react";
@@ -33,6 +35,8 @@ const CUSTOMER_NAV: NavItem[] = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
   { label: "My Bots", href: "/bots", icon: Bot },
   { label: "Deploy Bot", href: "/bots/deploy", icon: PlusCircle },
+  { label: "Custom Bots", href: "/custom-bots", icon: Boxes },
+  { label: "Services", href: "/services", icon: Sparkles },
   { label: "Packages", href: "/packages", icon: Package },
   { label: "My Servers", href: "/servers", icon: HardDrive },
   { label: "Panel Plans", href: "/panels", icon: Server },

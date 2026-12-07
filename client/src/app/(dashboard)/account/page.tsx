@@ -16,6 +16,7 @@ import { useAuth } from "@/context/AuthContext";
 import { listBots } from "@/services/bots.service";
 import { getBwmAccountBalance, getBwmAccountOrders } from "@/services/account.service";
 import {
+  formatOrderCharge,
   getMyOrders,
   getMyTransactions,
   type CustomerOrder,
@@ -240,7 +241,7 @@ function AccountPageContent() {
                             {order.days ? `${order.days} days` : "—"}
                           </td>
                           <td className="py-2.5 pr-4 text-xs font-medium">
-                            {order.charged_xd !== null ? `${order.charged_xd} XD` : "—"}
+                            {formatOrderCharge(order)}
                           </td>
                           <td className="py-2.5 text-xs text-muted-foreground">
                             {new Date(order.created_at).toLocaleString()}

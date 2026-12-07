@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
-import { getMyOrders, type CustomerOrder } from "@/services/orders.service";
+import { formatOrderCharge, getMyOrders, type CustomerOrder } from "@/services/orders.service";
 import {
   getOrderProvisioningStatus,
   provisionOrder,
@@ -199,7 +199,7 @@ export default function OrdersPage() {
                         <StatusBadge status={order.status} />
                       </td>
                       <td className="px-4 py-3 text-xs font-medium">
-                        {order.charged_xd !== null ? `${order.charged_xd} XD` : "—"}
+                        {formatOrderCharge(order)}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         {new Date(order.created_at).toLocaleString()}
