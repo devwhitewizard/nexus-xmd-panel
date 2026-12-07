@@ -10,7 +10,10 @@ const PAGE_TITLES: Record<string, string> = {
   "/": "Dashboard Overview",
   "/bots": "My Bots",
   "/bots/deploy": "Deploy Bot",
-  "/panels": "Panel Servers",
+  "/packages": "Server Packages",
+  "/servers": "My Servers",
+  "/panels": "BWM Panel Plans",
+  "/orders": "My Orders & Provisioning",
   "/currency": "Currency Converter",
   "/account": "Account & Wallet",
   "/admin": "Admin Console",
@@ -49,7 +52,11 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
 
   const title =
     PAGE_TITLES[pathname] ||
-    (pathname.startsWith("/bots/") ? "Bot Details" : "Nexus XMD Panel");
+    (pathname.startsWith("/bots/")
+      ? "Bot Details"
+      : pathname.startsWith("/servers/")
+        ? "Server Management"
+        : "Nexus XMD Panel");
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-card/90 px-4 backdrop-blur-sm md:px-6">

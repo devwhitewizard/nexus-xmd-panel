@@ -5,12 +5,13 @@ import Link from "next/link";
 import {
   Activity,
   Bot,
-  Clock,
+  HardDrive,
   PauseCircle,
   PlayCircle,
   PlusCircle,
   RefreshCw,
   Shield,
+  ShoppingCart,
   Wallet,
 } from "lucide-react";
 import {
@@ -24,6 +25,8 @@ import {
 } from "recharts";
 import { useAuth } from "@/context/AuthContext";
 import { listBots } from "@/services/bots.service";
+import { listCustomerServers, type CustomerServer } from "@/services/panels.service";
+import { getMyOrders, type CustomerOrder } from "@/services/orders.service";
 import { getBwmAccountBalance } from "@/services/account.service";
 import { ApiClientError } from "@/services/apiClient";
 import type { BotRecord, BwmAccountBalance } from "@/types/api";
@@ -39,6 +42,9 @@ import { ErrorBanner } from "@/components/shared/ErrorBanner";
 export default function DashboardPage() {
   const { user } = useAuth();
   const [bots, setBots] = useState<BotRecord[]>([]);
+  const [serversTotal, setServersTotal] = useState(0);
+  const [recentServers, setRecentServers] = useState<CustomerServer[]>([]);
+  const [recentOrders, setRecentOrders] = useState<CustomerOrder[]>([]);
   const [bwmBalance, setBwmBalance] = useState<BwmAccountBalance | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -47,8 +53,18 @@ export default function DashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const botsData = await listBots();
+      const [botsData, serversData, ordersData] = await Promise.all([
+        listBots(),
+        listCustomerServers({ limit: 5, offset: 0 }).catch(() => ({
+          total: 0,
+          servers: [],
+        })),
+        getMyOrders().catch(() => []),
+      ]);
       setBots(botsData);
+      setServersTotal(serversData.total || 0);
+      setRecentServers(serversData.servers || []);
+      setRecentOrders(ordersData.slice(0, 5));
 
       if (user?.role === "admin") {
         try {
@@ -158,10 +174,10 @@ export default function DashboardPage() {
               iconClassName="bg-amber-500/10 text-amber-600 dark:text-amber-400"
             />
             <StatCard
-              title="Expiring Soon"
-              value={stats.expiringSoon}
-              subtitle="Within 7 days"
-              icon={Clock}
+              title="Provisioned Servers"
+              value={serversTotal}
+              subtitle={`${recentServers.length} recent · ${stats.expiringSoon} bots expiring`}
+              icon={HardDrive}
               iconClassName="bg-indigo-500/10 text-indigo-600 dark:text-indigo-400"
             />
           </div>
@@ -301,6 +317,55 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
           </div>
+
+          {/* Recent Customer Orders */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <ShoppingCart className="h-4 w-4 text-primary" />
+                  Recent Orders
+                </CardTitle>
+                <CardDescription>Your latest service orders and statuses</CardDescription>
+              </div>
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/orders">View all</Link>
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {recentOrders.length === 0 ? (
+                <EmptyState
+                  icon={ShoppingCart}
+                  title="No orders yet"
+                  description="Your bot deployments and server provisioning orders will appear here."
+                />
+              ) : (
+                <div className="divide-y divide-border">
+                  {recentOrders.map((order) => (
+                    <div
+                      key={order.id}
+                      className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div>
+                        <p className="font-mono text-xs font-medium text-foreground">
+                          {order.service_type}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(order.created_at).toLocaleString()}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <StatusBadge status={order.status} />
+                        <span className="text-xs font-medium">
+                          {order.charged_xd !== null ? `${order.charged_xd} XD` : "—"}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </>
       )}
     </div>

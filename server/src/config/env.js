@@ -43,6 +43,25 @@ const env = {
     timeoutMs: parsePositiveInt(process.env.BWM_API_TIMEOUT_MS, 15000),
   },
 
+  nyxtechs: {
+    enabled: parseBoolean(process.env.NYXTECHS_ENABLED, false),
+    customerPurchasesEnabled: parseBoolean(process.env.NYXTECHS_CUSTOMER_PURCHASES_ENABLED, false),
+    baseUrl: (process.env.NYXTECHS_BASE_URL || 'https://hosting.nyxtechs.net/api/v1').replace(/\/+$/, ''),
+    apiKey: process.env.NYXTECHS_API_KEY || '',
+    timeoutMs: parsePositiveInt(process.env.NYXTECHS_TIMEOUT_MS, 15000),
+  },
+
+  customBots: {
+    storageDir: process.env.CUSTOM_BOT_STORAGE_DIR
+      ? path.resolve(process.env.CUSTOM_BOT_STORAGE_DIR)
+      : path.resolve(__dirname, '../../storage/custom-bots'),
+    maxUploadBytes: parsePositiveInt(process.env.CUSTOM_BOT_MAX_UPLOAD_BYTES, 10 * 1024 * 1024),
+    maxUncompressedBytes: parsePositiveInt(process.env.CUSTOM_BOT_MAX_UNCOMPRESSED_BYTES, 50 * 1024 * 1024),
+    maxFiles: parsePositiveInt(process.env.CUSTOM_BOT_MAX_FILES, 500),
+    runtimeEnabled: parseBoolean(process.env.CUSTOM_BOT_RUNTIME_ENABLED, false),
+    runtimeKey: process.env.CUSTOM_BOT_RUNTIME_KEY || 'disabled',
+  },
+
   rateLimit: {
     windowMs: parsePositiveInt(process.env.RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000),
     max: parsePositiveInt(process.env.RATE_LIMIT_MAX, 100),
@@ -69,6 +88,14 @@ function validateRequiredEnv() {
     const isValidBase64 = Buffer.from(trimmed, 'base64').length === 32;
     if (!isValidHex && !isValidBase64) {
       missing.push('ENCRYPTION_MASTER_KEY (must be 64 hex chars or 32-byte base64)');
+    }
+  }
+  if (env.nyxtechs.enabled) {
+    if (!env.nyxtechs.apiKey) {
+      missing.push('NYXTECHS_API_KEY (required when NYXTECHS_ENABLED=true)');
+    }
+    if (!env.nyxtechs.baseUrl.startsWith('https://')) {
+      missing.push('NYXTECHS_BASE_URL (must use https://)');
     }
   }
   if (missing.length > 0 && env.isProduction) {

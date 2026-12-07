@@ -291,3 +291,163 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_provisioning_active_order
   ON provisioning_logs (order_id)
   WHERE status IN ('pending', 'processing', 'successful', 'uncertain');
 
+-- 12. Extend orders & transactions for multi-currency pricing snapshots & NyxTechs TX accounting
+ALTER TABLE orders
+  ADD COLUMN IF NOT EXISTS pricing_snapshot JSONB;
+
+ALTER TABLE orders
+  ADD COLUMN IF NOT EXISTS currency VARCHAR(16) DEFAULT 'XD';
+
+ALTER TABLE transactions
+  DROP CONSTRAINT IF EXISTS transactions_ledger_type_check;
+
+ALTER TABLE transactions
+  ADD CONSTRAINT transactions_ledger_type_check
+  CHECK (ledger_type IN ('bwm_xd', 'nyxtechs_tx', 'customer_wallet'));
+
+-- 13. Custom Bots Catalogue
+CREATE TABLE IF NOT EXISTS custom_bots (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(120) NOT NULL,
+  slug VARCHAR(120) NOT NULL UNIQUE,
+  description TEXT,
+  category VARCHAR(80) NOT NULL DEFAULT 'general',
+  icon_url TEXT,
+  status VARCHAR(30) NOT NULL DEFAULT 'draft' CHECK (
+    status IN ('draft', 'published', 'disabled', 'archived')
+  ),
+  is_available BOOLEAN NOT NULL DEFAULT TRUE,
+  runtime_type VARCHAR(40) NOT NULL DEFAULT 'nodejs',
+  runtime_version VARCHAR(40) NOT NULL DEFAULT '20',
+  entry_point VARCHAR(255) NOT NULL DEFAULT 'index.js',
+  current_version_id UUID,
+  min_cpu_millicores INTEGER NOT NULL DEFAULT 250 CHECK (min_cpu_millicores >= 50),
+  min_memory_mb INTEGER NOT NULL DEFAULT 256 CHECK (min_memory_mb >= 64),
+  min_storage_mb INTEGER NOT NULL DEFAULT 512 CHECK (min_storage_mb >= 64),
+  selling_price NUMERIC(14, 4) NOT NULL DEFAULT 0 CHECK (selling_price >= 0),
+  currency VARCHAR(16) NOT NULL DEFAULT 'KES',
+  internal_cost_estimate NUMERIC(14, 4) NOT NULL DEFAULT 0 CHECK (internal_cost_estimate >= 0),
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  published_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_custom_bots_status ON custom_bots (status);
+CREATE INDEX IF NOT EXISTS idx_custom_bots_category ON custom_bots (category);
+
+-- 14. Custom Bot Versions (Immutable source archive metadata & SHA-256 checksums)
+CREATE TABLE IF NOT EXISTS custom_bot_versions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  bot_id UUID NOT NULL REFERENCES custom_bots(id) ON DELETE CASCADE,
+  version_number INTEGER NOT NULL CHECK (version_number >= 1),
+  version_label VARCHAR(40) NOT NULL,
+  status VARCHAR(30) NOT NULL DEFAULT 'draft' CHECK (
+    status IN ('draft', 'published', 'archived')
+  ),
+  runtime_type VARCHAR(40) NOT NULL,
+  runtime_version VARCHAR(40) NOT NULL,
+  entry_point VARCHAR(255) NOT NULL,
+  archive_format VARCHAR(20) NOT NULL DEFAULT 'zip' CHECK (archive_format IN ('zip')),
+  original_filename VARCHAR(255) NOT NULL,
+  storage_key VARCHAR(255) NOT NULL UNIQUE,
+  file_size_bytes BIGINT NOT NULL CHECK (file_size_bytes > 0),
+  uncompressed_size_bytes BIGINT NOT NULL CHECK (uncompressed_size_bytes >= 0),
+  file_count INTEGER NOT NULL CHECK (file_count >= 1),
+  sha256_checksum VARCHAR(64) NOT NULL,
+  manifest_summary JSONB NOT NULL DEFAULT '{}'::jsonb,
+  selling_price_override NUMERIC(14, 4) CHECK (selling_price_override IS NULL OR selling_price_override >= 0),
+  currency_override VARCHAR(16),
+  uploaded_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  published_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (bot_id, version_number),
+  UNIQUE (bot_id, version_label)
+);
+
+CREATE INDEX IF NOT EXISTS idx_custom_bot_versions_bot_id ON custom_bot_versions (bot_id);
+CREATE INDEX IF NOT EXISTS idx_custom_bot_versions_status ON custom_bot_versions (status);
+
+-- 15. Custom Bot Deployments (Customer-owned deployments linked to immutable version & pricing)
+CREATE TABLE IF NOT EXISTS custom_bot_deployments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  order_id UUID REFERENCES orders(id) ON DELETE RESTRICT,
+  bot_id UUID NOT NULL REFERENCES custom_bots(id) ON DELETE RESTRICT,
+  version_id UUID NOT NULL REFERENCES custom_bot_versions(id) ON DELETE RESTRICT,
+  runtime_key VARCHAR(40) NOT NULL,
+  external_runtime_id VARCHAR(160),
+  idempotency_key VARCHAR(160) NOT NULL UNIQUE,
+  status VARCHAR(30) NOT NULL DEFAULT 'pending' CHECK (
+    status IN ('pending', 'processing', 'successful', 'failed', 'uncertain', 'stopped')
+  ),
+  pricing_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+  runtime_metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  error_code VARCHAR(80),
+  error_message TEXT,
+  last_status_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_custom_bot_deployments_user_id ON custom_bot_deployments (user_id);
+CREATE INDEX IF NOT EXISTS idx_custom_bot_deployments_bot_id ON custom_bot_deployments (bot_id);
+CREATE INDEX IF NOT EXISTS idx_custom_bot_deployments_status ON custom_bot_deployments (status);
+
+-- 16. Reseller Exchange Rates (Explicitly configured conversion rates, never assumed)
+CREATE TABLE IF NOT EXISTS reseller_exchange_rates (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  from_currency VARCHAR(16) NOT NULL,
+  to_currency VARCHAR(16) NOT NULL,
+  rate NUMERIC(18, 8) NOT NULL CHECK (rate > 0),
+  source VARCHAR(120) NOT NULL DEFAULT 'admin_manual',
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (from_currency, to_currency)
+);
+
+-- 17. NyxTechs Template Reseller Catalogue
+CREATE TABLE IF NOT EXISTS nyxtechs_template_catalogue (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  upstream_template_id VARCHAR(128) NOT NULL UNIQUE,
+  name VARCHAR(120) NOT NULL,
+  slug VARCHAR(120) NOT NULL UNIQUE,
+  description TEXT,
+  category VARCHAR(80) NOT NULL DEFAULT 'bot-template',
+  icon_url TEXT,
+  selling_price NUMERIC(14, 4) NOT NULL CHECK (selling_price >= 0),
+  currency VARCHAR(16) NOT NULL DEFAULT 'KES',
+  wholesale_tx_cost NUMERIC(14, 4) CHECK (wholesale_tx_cost IS NULL OR wholesale_tx_cost >= 0),
+  is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_nyxtechs_template_catalogue_enabled ON nyxtechs_template_catalogue (is_enabled);
+
+-- 18. NyxTechs Boost Reseller Catalogue
+CREATE TABLE IF NOT EXISTS nyxtechs_boost_catalogue (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  upstream_service_id VARCHAR(128) NOT NULL UNIQUE,
+  name VARCHAR(160) NOT NULL,
+  slug VARCHAR(160) NOT NULL UNIQUE,
+  description TEXT,
+  category VARCHAR(80) NOT NULL DEFAULT 'social-boost',
+  pricing_mode VARCHAR(20) NOT NULL DEFAULT 'fixed' CHECK (pricing_mode IN ('fixed', 'markup_percent')),
+  selling_price_per_1000 NUMERIC(14, 4) CHECK (selling_price_per_1000 IS NULL OR selling_price_per_1000 >= 0),
+  markup_percent NUMERIC(8, 4) CHECK (markup_percent IS NULL OR markup_percent >= 0),
+  currency VARCHAR(16) NOT NULL DEFAULT 'KES',
+  min_quantity INTEGER NOT NULL DEFAULT 10 CHECK (min_quantity >= 1),
+  max_quantity INTEGER NOT NULL DEFAULT 100000 CHECK (max_quantity >= min_quantity),
+  is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_nyxtechs_boost_catalogue_enabled ON nyxtechs_boost_catalogue (is_enabled);
+
+

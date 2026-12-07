@@ -14,6 +14,9 @@ const panelsRoutes = require('./routes/panels.routes');
 const currencyRoutes = require('./routes/currency.routes');
 const ordersRoutes = require('./routes/orders.routes');
 const transactionsRoutes = require('./routes/transactions.routes');
+const nyxtechsRoutes = require('./routes/nyxtechs.routes');
+const customBotsRoutes = require('./routes/customBots.routes');
+const resellerPricingRoutes = require('./routes/resellerPricing.routes');
 const adminRoutes = require('./routes/admin.routes');
 
 function createApp() {
@@ -75,6 +78,9 @@ function createApp() {
   app.use('/api/currency', currencyRoutes);
   app.use('/api/orders', ordersRoutes);
   app.use('/api/transactions', transactionsRoutes);
+  app.use('/api/nyxtechs', nyxtechsRoutes);
+  app.use('/api/custom-bots', customBotsRoutes);
+  app.use('/api/reseller', resellerPricingRoutes);
   app.use('/api/admin', adminRoutes);
 
   app.use(notFoundHandler);

@@ -8,6 +8,7 @@ const SENSITIVE_KEYS = new Set([
   'encryption_master_key',
   'apikey',
   'bwm_api_key',
+  'nyxtechs_api_key',
   'password',
   'password_hash',
   'panel_password',
@@ -19,6 +20,8 @@ const SENSITIVE_KEYS = new Set([
   'access_token',
   'refresh_token',
   'session_id',
+  'sessionvar',
+  'session_var',
   'session',
   'database_url',
 ]);

@@ -154,8 +154,34 @@ All `:id` routes enforce ownership (`customer` owns the bot, or `admin`).
 
 ### Future Modular Services (`src/services/future/`)
 Prepared placeholders (no undocumented endpoints):
-- `socialBoost.service.js` — Social Media Boosting
-- `panels.service.js` — Panel Servers
+- `socialBoost.service.js` — Social Media Boosting (BWM XMD)
 - `ghanaData.service.js` — Ghana Data Services
-- `currency.service.js` — Currency Conversion & Pricing
+
+### NyxTechs Provider Integration (`/api/nyxtechs`)
+Separate provider integration (`NYXTECHS_BASE_URL=https://hosting.nyxtechs.net/api/v1`, `NYXTECHS_API_KEY=`, `NYXTECHS_ENABLED=false`, `NYXTECHS_CUSTOMER_PURCHASES_ENABLED=false`). Never reuses `BWM_API_KEY`.
+- **Authenticated Read-Only Catalogues (Rate-Limited, 12-Minute Boost Cache):**
+  - `GET /api/nyxtechs/bot-templates` — Available bot templates.
+  - `GET /api/nyxtechs/boost/services?search=&category=&currency=` — Cached for 12 minutes keyed by currency, category, and search.
+  - `GET /api/nyxtechs/boost/categories` — Cached for 12 minutes.
+- **Customer Paid Operations (Gated until customer billing/markup policy is approved):**
+  - `POST /api/nyxtechs/bots/deploy-template` (`botTemplateId`, `botName`, `sessionVar`, `months` 1–9) — Returns `503 NYXTECHS_BILLING_POLICY_REQUIRED` while `NYXTECHS_CUSTOMER_PURCHASES_ENABLED=false`. Uses DB idempotency (`orders` `FOR UPDATE`), never logs/persists `sessionVar`, and marks timeouts/5xx as `uncertain` without retrying.
+  - `POST /api/nyxtechs/boost/order` (`serviceId`, `link`, `quantity`, `currency`) — Validates `quantity` against service `min`/`max` and handles `402 INSUFFICIENT_COINS` (`requiredTx`, `balanceTx`, `shortfallTx`).
+- **Admin Diagnostics & Controls (`admin` role only):**
+  - `GET /api/nyxtechs/admin/status`, `GET /api/nyxtechs/admin/me`
+  - `GET /api/nyxtechs/admin/bots`, `POST /api/nyxtechs/admin/bots/:id/stop|restart`, `DELETE /api/nyxtechs/admin/bots/:id` (`{ confirmed: true }`)
+  - `GET /api/nyxtechs/admin/boost/orders`, `GET /api/nyxtechs/admin/boost/orders/:id/refresh`
+  - `POST /api/nyxtechs/admin/orders/:orderId/reconcile` — Marks uncertain NyxTechs orders for manual admin verification (never assumes name/link alone proves upstream identity).
+
+### Custom Bot Hosting & Reseller Pricing (`/api/custom-bots`, `/api/reseller`)
+Full documentation is available in [`docs/nyxtechs-custom-bots/`](./docs/nyxtechs-custom-bots/README.md):
+- [Overview](./docs/nyxtechs-custom-bots/README.md)
+- [Architecture](./docs/nyxtechs-custom-bots/ARCHITECTURE.md)
+- [Bot Catalogue](./docs/nyxtechs-custom-bots/BOT-CATALOGUE.md)
+- [Source Uploads & Versioning](./docs/nyxtechs-custom-bots/SOURCE-UPLOADS.md)
+- [Isolated Runtime & Limitations](./docs/nyxtechs-custom-bots/RUNTIME.md)
+- [Pricing & Billing](./docs/nyxtechs-custom-bots/PRICING-AND-BILLING.md)
+- [API Reference](./docs/nyxtechs-custom-bots/API-REFERENCE.md)
+- [Security](./docs/nyxtechs-custom-bots/SECURITY.md)
+- [Deployment](./docs/nyxtechs-custom-bots/DEPLOYMENT.md)
+- [Troubleshooting](./docs/nyxtechs-custom-bots/TROUBLESHOOTING.md)
 
