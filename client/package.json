@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "tsc -p tsconfig.test.json && node -r ./tests/setup.cjs --test .test-dist/tests/customer-integration.test.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.7",

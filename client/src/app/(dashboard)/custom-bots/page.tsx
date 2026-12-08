@@ -308,7 +308,7 @@ export default function CustomBotsPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <TableSkeleton rows={3} cols={5} />
+            <TableSkeleton rows={3} />
           ) : deployments.length === 0 ? (
             <EmptyState
               icon={Boxes}
